@@ -28,15 +28,16 @@ def safe_load_pickle(filepath):
 # Load all models
 @st.cache_resource
 def load_models():
-    base_path = r"C:\Users\Ravi"
-    fake_model = safe_load_pickle(os.path.join(base_path, "fake_review_model.pkl"))
-    fake_tfidf = safe_load_pickle(os.path.join(base_path, "fake_review_tfidf.pkl"))
-    sent_model = safe_load_pickle(os.path.join(base_path, "sentiment_model.pkl"))
-    sent_tfidf = safe_load_pickle(os.path.join(base_path, "tfidf_vectorizer.pkl"))
-    return fake_model, fake_tfidf, sent_model, sent_tfidf
+   base_path = os.path.dirname(os.path.abspath(__file__))
+
+fake_model = safe_load_pickle(os.path.join(base_path, "fake_review_model.pkl"))
+fake_tfidf = safe_load_pickle(os.path.join(base_path, "fake_review_tfidf.pkl"))
+sent_model = safe_load_pickle(os.path.join(base_path, "sentiment_model.pkl"))
+sent_tfidf = safe_load_pickle(os.path.join(base_path, "tfidf_vectorizer.pkl"))
+
+return fake_model, fake_tfidf, sent_model, sent_tfidf
 
 fake_model, fake_tfidf, sent_model, sent_tfidf = load_models()
-
 # Streamlit UI
 st.title("🛍️ Product Review Analyzer")
 st.write("Check whether a product review is **Fake or Real**, and analyze its **Sentiment**.")
