@@ -3,15 +3,62 @@ import streamlit as st
 import pickle
 import re
 import os
-import numpy as np
 from supabase import create_client
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
     page_title="AI Product Review Analyzer",
     page_icon="🛍️",
-    layout="centered"
+    layout="wide"
 )
+
+# ---------------- PROFESSIONAL CSS ----------------
+st.markdown("""
+<style>
+.stApp {
+    background: #0e1117;
+    color: #f1f5f9;
+}
+[data-testid="stSidebar"] {
+    background: #151b28;
+}
+.hero {
+    background: linear-gradient(120deg, #172554, #312e81, #164e63);
+    padding: 35px;
+    border-radius: 18px;
+    margin-bottom: 25px;
+    border: 1px solid #334155;
+}
+.hero h1 {
+    color: white;
+    font-size: 34px;
+}
+.hero p {
+    color: #dbeafe;
+    font-size: 16px;
+}
+.metric-card {
+    background: #192334;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+}
+.metric-card h2 {
+    color: #60a5fa;
+    font-size: 30px;
+}
+.metric-card p {
+    color: #cbd5e1;
+    margin-bottom: 0;
+}
+.section-title {
+    color: #93c5fd;
+    font-size: 23px;
+    font-weight: bold;
+}
+</style>
+""", unsafe_allow_html=True)
 
 # ---------------- SUPABASE CONNECTION ----------------
 try:
@@ -29,7 +76,10 @@ if "access_token" not in st.session_state:
 if "refresh_token" not in st.session_state:
     st.session_state.refresh_token = None
 
-# Restore login session after Streamlit reruns
+if "history" not in st.session_state:
+    st.session_state.history = []
+
+# Restore login session
 if st.session_state.access_token and st.session_state.refresh_token:
     try:
         supabase.auth.set_session(
@@ -40,13 +90,18 @@ if st.session_state.access_token and st.session_state.refresh_token:
         st.session_state.access_token = None
         st.session_state.refresh_token = None
 
-# ---------------- LOGIN / SIGNUP PAGE ----------------
+# ---------------- LOGIN / SIGNUP ----------------
 if not st.session_state.access_token:
 
-    st.title("🛍️ AI Product Review Analyzer")
-    st.write("Smart AI-powered Fake Review Detection & Sentiment Analysis")
+    st.markdown("""
+    <div class="hero">
+        <h1>🛍️ AI Product Review Analyzer</h1>
+        <p>Smart AI-powered Fake Review Detection & Sentiment Analysis</p>
+        <p>Discover genuine customer opinions with Artificial Intelligence.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    login_tab, signup_tab = st.tabs(["Login", "Create Account"])
+    login_tab, signup_tab = st.tabs(["🔐 Login", "📝 Create Account"])
 
     with login_tab:
         st.subheader("Welcome Back!")
@@ -54,7 +109,7 @@ if not st.session_state.access_token:
         with st.form("login_form"):
             email = st.text_input("Email Address")
             password = st.text_input("Password", type="password")
-            login_button = st.form_submit_button("Login")
+            login_button = st.form_submit_button("Login", use_container_width=True)
 
         if login_button:
             try:
@@ -81,15 +136,14 @@ if not st.session_state.access_token:
         with st.form("signup_form"):
             new_email = st.text_input("Email Address", key="signup_email")
             new_password = st.text_input(
-                "Create Password",
-                type="password",
-                key="signup_password"
+                "Create Password", type="password", key="signup_password"
             )
             confirm_password = st.text_input(
-                "Confirm Password",
-                type="password"
+                "Confirm Password", type="password"
             )
-            signup_button = st.form_submit_button("Sign Up")
+            signup_button = st.form_submit_button(
+                "Sign Up", use_container_width=True
+            )
 
         if signup_button:
             try:
@@ -121,19 +175,28 @@ if not st.session_state.access_token:
 
     st.stop()
 
-# ---------------- AUTHENTICATED DASHBOARD ----------------
-st.title("🛍️ AI Product Review Analyzer")
-st.write("Check whether a product review is Fake or Real and analyze its Sentiment.")
+# ---------------- AUTHENTICATED APP ----------------
+with st.sidebar:
+    st.title("🛍️ AI Analyzer")
+    st.caption("AI-Powered Review Intelligence")
+    st.divider()
 
-if st.button("Logout"):
-    try:
-        supabase.auth.sign_out()
-    finally:
-        st.session_state.access_token = None
-        st.session_state.refresh_token = None
-        st.rerun()
+    page = st.radio(
+        "Navigation",
+        ["🏠 Home", "📊 Dashboard", "🔍 Analyze Review", "ℹ️ About"]
+    )
 
-st.divider()
+    st.divider()
+    st.success("Account: Logged In")
+
+    if st.button("🚪 Logout", use_container_width=True):
+        try:
+            supabase.auth.sign_out()
+        finally:
+            st.session_state.access_token = None
+            st.session_state.refresh_token = None
+            st.session_state.history = []
+            st.rerun()
 
 # ---------------- TEXT CLEANING ----------------
 def clean_text(text):
@@ -176,59 +239,213 @@ def load_models():
 
 fake_model, fake_tfidf, sent_model, sent_tfidf = load_models()
 
-# ---------------- REVIEW ANALYSIS ----------------
-with st.form("review_form"):
-    product_name = st.text_input(
-        "Product Name",
-        placeholder="Example: Apple iPhone 15"
+# ---------------- HOME PAGE ----------------
+if page == "🏠 Home":
+
+    st.markdown("""
+    <div class="hero">
+        <h1>Welcome to AI Product Review Analyzer 🚀</h1>
+        <p>Understand customer opinions. Detect suspicious reviews.
+        Make smarter product decisions.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### What can this system do?")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.markdown("""
+        <div class="metric-card">
+            <h2>🛡️ Fake Review Detection</h2>
+            <p>Identify whether a product review is Fake or Real.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col2:
+        st.markdown("""
+        <div class="metric-card">
+            <h2>💬 Sentiment Analysis</h2>
+            <p>Classify customer opinions as Positive, Negative or Neutral.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.write("")
+    st.info("Use the sidebar to open Dashboard or Analyze Review.")
+
+# ---------------- DASHBOARD PAGE ----------------
+elif page == "📊 Dashboard":
+
+    st.title("📊 Project Dashboard")
+    st.caption("Overview of reviews analyzed in your current session.")
+
+    history = st.session_state.history
+
+    total = len(history)
+    fake_count = sum(
+        1 for item in history if str(item["authenticity"]).lower() == "fake"
+    )
+    real_count = sum(
+        1 for item in history if str(item["authenticity"]).lower() == "real"
+    )
+    positive = sum(
+        1 for item in history if item["sentiment"] == "Positive"
+    )
+    negative = sum(
+        1 for item in history if item["sentiment"] == "Negative"
+    )
+    neutral = sum(
+        1 for item in history if item["sentiment"] == "Neutral"
     )
 
-    user_review = st.text_area(
-        "Enter your product review",
-        placeholder="Write your review here..."
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.markdown(
+            f'<div class="metric-card"><h2>{total}</h2>'
+            '<p>Total Analyzed</p></div>',
+            unsafe_allow_html=True
+        )
+
+    with c2:
+        st.markdown(
+            f'<div class="metric-card"><h2>{fake_count}</h2>'
+            '<p>Fake Reviews</p></div>',
+            unsafe_allow_html=True
+        )
+
+    with c3:
+        st.markdown(
+            f'<div class="metric-card"><h2>{real_count}</h2>'
+            '<p>Real Reviews</p></div>',
+            unsafe_allow_html=True
+        )
+
+    st.write("")
+    st.markdown("### 📈 Sentiment Overview")
+
+    chart_data = {
+        "Sentiment": ["Positive", "Negative", "Neutral"],
+        "Reviews": [positive, negative, neutral]
+    }
+
+    st.bar_chart(
+        chart_data,
+        x="Sentiment",
+        y="Reviews"
     )
 
-    submit_button = st.form_submit_button("Analyze Review")
+    st.markdown("### 🕒 Recent Analysis History")
 
-if submit_button:
-    if not product_name.strip() or not user_review.strip():
-        st.warning("Please enter both Product Name and Review.")
+    if history:
+        st.dataframe(
+            history[::-1],
+            use_container_width=True,
+            hide_index=True
+        )
     else:
-        cleaned_rev = clean_text(user_review)
+        st.info("No reviews analyzed yet. Go to Analyze Review to get started.")
 
-        fake_vec = fake_tfidf.transform([user_review])
-        fake_pred = fake_model.predict(fake_vec)[0]
+# ---------------- ANALYZE REVIEW PAGE ----------------
+elif page == "🔍 Analyze Review":
 
-        sent_vec = sent_tfidf.transform([cleaned_rev])
-        sent_pred = sent_model.predict(sent_vec)[0]
+    st.title("🔍 Analyze Product Review")
+    st.write("Enter a product name and customer review below.")
 
-        st.subheader(f"📦 Product: {product_name}")
-        st.caption(f"Review: {user_review}")
+    with st.form("review_form"):
+        product_name = st.text_input(
+            "Product Name",
+            placeholder="Example: Apple iPhone 15"
+        )
 
-        st.subheader("📊 Analysis Results")
+        user_review = st.text_area(
+            "Enter your product review",
+            placeholder="Write your review here...",
+            height=150
+        )
 
-        col1, col2 = st.columns(2)
+        submit_button = st.form_submit_button(
+            "🚀 Analyze Review",
+            use_container_width=True
+        )
 
-        with col1:
-            st.info("Review Authenticity")
-            if fake_pred == "Fake":
-                st.error(f"🚨 {fake_pred} Review")
-            else:
-                st.success(f"✅ {fake_pred} Review")
+    if submit_button:
+        if not product_name.strip() or not user_review.strip():
+            st.warning("Please enter both Product Name and Review.")
+        else:
+            cleaned_rev = clean_text(user_review)
 
-        with col2:
-            st.info("Review Sentiment")
-            if sent_pred == "Positive":
-                st.success(f"😊 {sent_pred}")
-            elif sent_pred == "Negative":
-                st.error(f"😞 {sent_pred}")
-            else:
-                st.warning(f"😐 {sent_pred}")
+            fake_vec = fake_tfidf.transform([user_review])
+            fake_pred = fake_model.predict(fake_vec)[0]
 
-        if hasattr(sent_model, "predict_proba"):
-            probs = sent_model.predict_proba(sent_vec)[0]
-            scores = " | ".join(
-                f"{c}: {p*100:.1f}%"
-                for c, p in zip(sent_model.classes_, probs)
-            )
-            st.caption(f"Model Confidence: {scores}")
+            sent_vec = sent_tfidf.transform([cleaned_rev])
+            sent_pred = sent_model.predict(sent_vec)[0]
+
+            st.divider()
+            st.subheader(f"📦 Product: {product_name}")
+            st.caption(f"Review: {user_review}")
+
+            st.markdown("### 📊 Analysis Results")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.markdown("#### Review Authenticity")
+
+                if str(fake_pred).lower() == "fake":
+                    st.error(f"🚨 {fake_pred} Review")
+                else:
+                    st.success(f"✅ {fake_pred} Review")
+
+            with col2:
+                st.markdown("#### Review Sentiment")
+
+                if sent_pred == "Positive":
+                    st.success(f"😊 {sent_pred}")
+                elif sent_pred == "Negative":
+                    st.error(f"😞 {sent_pred}")
+                else:
+                    st.warning(f"😐 {sent_pred}")
+
+            st.session_state.history.append({
+                "Product": product_name,
+                "Review": user_review,
+                "Authenticity": str(fake_pred),
+                "Sentiment": str(sent_pred)
+            })
+
+            if hasattr(sent_model, "predict_proba"):
+                probs = sent_model.predict_proba(sent_vec)[0]
+                scores = {
+                    str(c): round(float(p) * 100, 2)
+                    for c, p in zip(sent_model.classes_, probs)
+                }
+                st.markdown("### Model Confidence")
+                st.json(scores)
+
+            st.success("Review analysis completed successfully!")
+
+# ---------------- ABOUT PAGE ----------------
+elif page == "ℹ️ About":
+
+    st.title("ℹ️ About This Project")
+
+    st.markdown("""
+    ### AI Product Review Analyzer
+
+    This project uses Machine Learning and Natural Language Processing
+    to analyze product reviews.
+
+    **Main Features**
+    - Fake Review Detection
+    - Sentiment Analysis
+    - Secure Login and Signup
+    - Review Analysis Dashboard
+
+    **Technologies Used**
+    - Python
+    - Streamlit
+    - Scikit-learn
+    - TF-IDF
+    - Supabase Authentication
+    """)
