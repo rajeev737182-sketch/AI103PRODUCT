@@ -1,6 +1,7 @@
-
+import joblib
 import streamlit as st
 import pickle
+import joblib
 import re
 import os
 from supabase import create_client
@@ -237,16 +238,21 @@ def safe_load_pickle(filepath):
 def load_models():
     base_path = os.path.dirname(os.path.abspath(__file__))
 
+    # Fake Review Model (Pickle)
     fake_model = safe_load_pickle(
         os.path.join(base_path, "fake_review_model.pkl")
     )
+
     fake_tfidf = safe_load_pickle(
         os.path.join(base_path, "fake_review_tfidf.pkl")
     )
-    sent_model = safe_load_pickle(
+
+    # New Sentiment Model (Joblib)
+    sent_model = joblib.load(
         os.path.join(base_path, "sentiment_model_new.pkl")
     )
-    sent_tfidf = safe_load_pickle(
+
+    sent_tfidf = joblib.load(
         os.path.join(base_path, "tfidf_vectorizer_new.pkl")
     )
 
@@ -254,7 +260,6 @@ def load_models():
 
 
 fake_model, fake_tfidf, sent_model, sent_tfidf = load_models()
-
 # ---------------- HOME PAGE ----------------
 if page == "🏠 Home":
 
