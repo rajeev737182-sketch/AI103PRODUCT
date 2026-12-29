@@ -218,6 +218,22 @@ def safe_load_pickle(filepath):
         return pickle.load(f)
 
 @st.cache_resource
+
+# ---------------- MODEL LOADING ----------------
+def safe_load_pickle(filepath):
+    if not os.path.exists(filepath):
+        st.error(f"Model file not found: {filepath}")
+        st.stop()
+
+    if os.path.getsize(filepath) == 0:
+        st.error(f"Model file is empty: {filepath}")
+        st.stop()
+
+    with open(filepath, "rb") as f:
+        return pickle.load(f)
+
+
+@st.cache_resource
 def load_models():
     base_path = os.path.dirname(os.path.abspath(__file__))
 
@@ -227,13 +243,15 @@ def load_models():
     fake_tfidf = safe_load_pickle(
         os.path.join(base_path, "fake_review_tfidf.pkl")
     )
-   sent_model = safe_load_pickle(
-    os.path.join(base_path, "sentiment_model_new.pkl")
-)
-sent_tfidf = safe_load_pickle(
-    os.path.join(base_path, "tfidf_vectorizer_new.pkl")
-)
+    sent_model = safe_load_pickle(
+        os.path.join(base_path, "sentiment_model_new.pkl")
+    )
+    sent_tfidf = safe_load_pickle(
+        os.path.join(base_path, "tfidf_vectorizer_new.pkl")
+    )
+
     return fake_model, fake_tfidf, sent_model, sent_tfidf
+
 
 fake_model, fake_tfidf, sent_model, sent_tfidf = load_models()
 
