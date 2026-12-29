@@ -295,6 +295,7 @@ if page == "🏠 Home":
     st.info("Use the sidebar to open Dashboard or Analyze Review.")
 
 # ---------------- DASHBOARD PAGE ----------------
+
 elif page == "📊 Dashboard":
 
     st.title("📊 Project Dashboard")
@@ -303,23 +304,81 @@ elif page == "📊 Dashboard":
     history = st.session_state.history
 
     total = len(history)
+
     fake_count = sum(
-        1 for item in history if str(item["authenticity"]).lower() == "fake"
+        1 for item in history
+        if str(item["Authenticity"]).lower() == "fake"
     )
+
     real_count = sum(
-        1 for item in history if str(item["authenticity"]).lower() == "real"
+        1 for item in history
+        if str(item["Authenticity"]).lower() == "real"
     )
+
     positive = sum(
-        1 for item in history if item["sentiment"] == "Positive"
+        1 for item in history
+        if item["Sentiment"] == "Positive"
     )
+
     negative = sum(
-        1 for item in history if item["sentiment"] == "Negative"
+        1 for item in history
+        if item["Sentiment"] == "Negative"
     )
+
     neutral = sum(
-        1 for item in history if item["sentiment"] == "Neutral"
+        1 for item in history
+        if item["Sentiment"] == "Neutral"
     )
 
     c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.markdown(
+            f'<div class="metric-card"><h2>{total}</h2>'
+            '<p>Total Analyzed</p></div>',
+            unsafe_allow_html=True
+        )
+
+    with c2:
+        st.markdown(
+            f'<div class="metric-card"><h2>{fake_count}</h2>'
+            '<p>Fake Reviews</p></div>',
+            unsafe_allow_html=True
+        )
+
+    with c3:
+        st.markdown(
+            f'<div class="metric-card"><h2>{real_count}</h2>'
+            '<p>Real Reviews</p></div>',
+            unsafe_allow_html=True
+        )
+
+    st.write("")
+    st.markdown("### 📈 Sentiment Overview")
+
+    chart_data = {
+        "Sentiment": ["Positive", "Negative", "Neutral"],
+        "Reviews": [positive, negative, neutral]
+    }
+
+    st.bar_chart(
+        chart_data,
+        x="Sentiment",
+        y="Reviews"
+    )
+
+    st.markdown("### 🕒 Recent Analysis History")
+
+    if history:
+        st.dataframe(
+            history[::-1],
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.info(
+            "No reviews analyzed yet. Go to Analyze Review to get started."
+        )
 
     with c1:
         st.markdown(
