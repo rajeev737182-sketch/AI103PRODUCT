@@ -201,7 +201,6 @@ with st.sidebar:
 # ---------------- TEXT CLEANING ----------------
 def clean_text(text):
     text = str(text).lower()
-    text = re.sub(r'[^a-zA-Z\s]', '', text)
     text = re.sub(r'\s+', ' ', text)
     return text.strip()
 
@@ -228,13 +227,12 @@ def load_models():
     fake_tfidf = safe_load_pickle(
         os.path.join(base_path, "fake_review_tfidf.pkl")
     )
-    sent_model = safe_load_pickle(
-        os.path.join(base_path, "sentiment_model.pkl")
-    )
-    sent_tfidf = safe_load_pickle(
-        os.path.join(base_path, "tfidf_vectorizer.pkl")
-    )
-
+   sent_model = safe_load_pickle(
+    os.path.join(base_path, "sentiment_model_new.pkl")
+)
+sent_tfidf = safe_load_pickle(
+    os.path.join(base_path, "tfidf_vectorizer_new.pkl")
+)
     return fake_model, fake_tfidf, sent_model, sent_tfidf
 
 fake_model, fake_tfidf, sent_model, sent_tfidf = load_models()
