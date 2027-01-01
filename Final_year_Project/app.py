@@ -429,93 +429,148 @@ elif page == "📊 Dashboard":
 # ---------------- ANALYZE REVIEW PAGE ----------------
 
 # ---------------- ANALYZE REVIEW PAGE ----------------
+
 elif page == "🔍 Analyze Review":
 
-    st.title("🔍 Top 10 Product Review Analyzer")
-    st.write("Analyze up to 10 customer reviews of one product.")
+    import pandas as pd
 
-    with st.form("multiple_review_form"):
+    st.title("🔍 AI Product Review Analyzer")
+    st.caption("Analyze multiple product reviews in one place.")
 
-        product_name = st.text_input(
-            "Product Name",
-            placeholder="Example: Apple iPhone 15"
-        )
+    st.markdown("---")
 
-        st.markdown("### Enter Customer Reviews")
+    # Product Name
+    product_name = st.text_input(
+        "📦 Product Name",
+        placeholder="Example: iPhone 15"
+    )
 
-        reviews = []
+    # Multiple Review Input
+    st.markdown("### 📝 Paste All Reviews")
 
-        for i in range(1, 11):
-            review = st.text_area(
-                f"Review {i}",
-                placeholder=f"Enter customer review {i}...",
-                height=80,
-                key=f"multi_review_{i}"
+    all_reviews = st.text_area(
+        "Enter one review per line",
+        placeholder=(
+            "This product is amazing and works perfectly.\n"
+            "Very poor quality, stopped working after two days.\n"
+            "Average product, nothing special."
+        ),
+        height=250
+    )
+
+    # Separate reviews by new line
+    reviews = [
+        line.strip()
+        for line in all_reviews.splitlines()
+        if line.strip()
+    ]
+
+    # Automatic numbering
+    if reviews:
+
+        st.markdown("### 🔢 Review Preview")
+
+        for number, review in enumerate(reviews, start=1):
+
+            st.markdown(
+                f"**Review {number}:** {review}"
             )
-            reviews.append(review)
 
-        submit_button = st.form_submit_button(
-            "🚀 Analyze All Reviews",
-            use_container_width=True
-        )
+        st.info(f"Total Reviews Entered: {len(reviews)}")
 
-    if submit_button:
+    st.markdown("---")
 
-        valid_reviews = [
-            review.strip()
-            for review in reviews
-            if review.strip()
-        ]
+    # Analyze Button
+    if st.button(
+        "🚀 Analyze All Reviews",
+        use_container_width=True
+    ):
 
         if not product_name.strip():
+
             st.warning("Please enter Product Name.")
 
-        elif not valid_reviews:
-            st.warning("Please enter at least one review.")
+        elif not reviews:
+
+            st.warning("Please paste at least one review.")
 
         else:
+
             results = []
 
-            for i, user_review in enumerate(valid_reviews, start=1):
+            progress = st.progress(0)
+
+            for i, user_review in enumerate(reviews, start=1):
 
                 cleaned_rev = clean_text(user_review)
 
+                # Fake Review Prediction
                 fake_vec = fake_tfidf.transform([user_review])
+
                 fake_pred = fake_model.predict(fake_vec)[0]
 
+                # Sentiment Prediction
                 sent_vec = sent_tfidf.transform([cleaned_rev])
+
                 sent_pred = sent_model.predict(sent_vec)[0]
 
+                # Sentiment Confidence
+                sentiment_confidence = None
+
+                if hasattr(sent_model, "predict_proba"):
+
+                    probabilities = sent_model.predict_proba(
+                        sent_vec
+                    )[0]
+
+                    sentiment_confidence = round(
+                        float(max(probabilities)) * 100,
+                        2
+                    )
+
+                # Save result
                 results.append({
+
                     "Review No.": i,
+
+                    "Product": product_name.strip(),
+
                     "Review": user_review,
+
                     "Authenticity": str(fake_pred),
-                    "Sentiment": str(sent_pred)
+
+                    "Sentiment": str(sent_pred),
+
+                    "Confidence (%)": sentiment_confidence
+
                 })
 
-                st.session_state.history.append({
-                    "Product": product_name,
-                    "Review": user_review,
-                    "Authenticity": str(fake_pred),
-                    "Sentiment": str(sent_pred)
-                })
+                progress.progress(i / len(reviews))
 
+            progress.empty()
+
+            # Save current results in session
+            st.session_state.history.extend(results)
+
+            # Display Success
             st.success(
                 f"Successfully analyzed {len(results)} reviews!"
             )
 
-            st.divider()
+            st.markdown("---")
 
-            st.subheader(f"📦 Product: {product_name}")
+            # Individual Results
+            st.markdown("## 📊 Individual Review Results")
 
-            st.markdown("### 📊 Individual Review Results")
+            result_df = pd.DataFrame(results)
 
             st.dataframe(
-                results,
+                result_df,
                 use_container_width=True,
                 hide_index=True
             )
 
+            # Count Predictions
             fake_count = sum(
                 1 for item in results
                 if item["Authenticity"].lower() == "fake"
@@ -528,32 +583,69 @@ elif page == "🔍 Analyze Review":
 
             positive = sum(
                 1 for item in results
-                if item["Sentiment"] == "Positive"
+                if item["Sentiment"].lower() == "positive"
             )
 
             negative = sum(
                 1 for item in results
-                if item["Sentiment"] == "Negative"
+                if item["Sentiment"].lower() == "negative"
             )
 
             neutral = sum(
                 1 for item in results
-                if item["Sentiment"] == "Neutral"
+                if item["Sentiment"].lower() == "neutral"
             )
 
-            st.markdown("### 📈 Overall Analysis")
+            # Overall Dashboard
+            st.markdown("## 📈 Overall Analysis")
 
             c1, c2, c3 = st.columns(3)
 
-            c1.metric("Total Reviews", len(results))
-            c2.metric("Fake Reviews", fake_count)
-            c3.metric("Real Reviews", real_count)
+            c1.metric(
+                "Total Reviews",
+                len(results)
+            )
+
+            c2.metric(
+                "Fake Reviews",
+                fake_count
+            )
+
+            c3.metric(
+                "Real Reviews",
+                real_count
+            )
 
             st.markdown("### 💬 Sentiment Summary")
 
-            st.write(f"😊 Positive Reviews: {positive}")
-            st.write(f"😞 Negative Reviews: {negative}")
-            st.write(f"😐 Neutral Reviews: {neutral}")
+            s1, s2, s3 = st.columns(3)
+
+            s1.metric("😊 Positive", positive)
+
+            s2.metric("😞 Negative", negative)
+
+            s3.metric("😐 Neutral", neutral)
+
+            # Download Report
+            st.markdown("---")
+
+            st.markdown("## 📥 Download Report")
+
+            csv_data = result_df.to_csv(
+                index=False
+            ).encode("utf-8-sig")
+
+            st.download_button(
+                label="📥 Download CSV Report",
+
+                data=csv_data,
+
+                file_name="product_review_analysis.csv",
+
+                mime="text/csv",
+
+                use_container_width=True
+            )
 
 # ---------------- ABOUT PAGE ----------------
 elif page == "ℹ️ About":
