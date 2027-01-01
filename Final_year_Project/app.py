@@ -427,83 +427,133 @@ elif page == "📊 Dashboard":
         st.info("No reviews analyzed yet. Go to Analyze Review to get started.")
 
 # ---------------- ANALYZE REVIEW PAGE ----------------
+
+# ---------------- ANALYZE REVIEW PAGE ----------------
 elif page == "🔍 Analyze Review":
 
-    st.title("🔍 Analyze Product Review")
-    st.write("Enter a product name and customer review below.")
+    st.title("🔍 Top 10 Product Review Analyzer")
+    st.write("Analyze up to 10 customer reviews of one product.")
 
-    with st.form("review_form"):
+    with st.form("multiple_review_form"):
+
         product_name = st.text_input(
             "Product Name",
             placeholder="Example: Apple iPhone 15"
         )
 
-        user_review = st.text_area(
-            "Enter your product review",
-            placeholder="Write your review here...",
-            height=150
-        )
+        st.markdown("### Enter Customer Reviews")
+
+        reviews = []
+
+        for i in range(1, 11):
+            review = st.text_area(
+                f"Review {i}",
+                placeholder=f"Enter customer review {i}...",
+                height=80,
+                key=f"multi_review_{i}"
+            )
+            reviews.append(review)
 
         submit_button = st.form_submit_button(
-            "🚀 Analyze Review",
+            "🚀 Analyze All Reviews",
             use_container_width=True
         )
 
     if submit_button:
-        if not product_name.strip() or not user_review.strip():
-            st.warning("Please enter both Product Name and Review.")
+
+        valid_reviews = [
+            review.strip()
+            for review in reviews
+            if review.strip()
+        ]
+
+        if not product_name.strip():
+            st.warning("Please enter Product Name.")
+
+        elif not valid_reviews:
+            st.warning("Please enter at least one review.")
+
         else:
-            cleaned_rev = clean_text(user_review)
+            results = []
 
-            fake_vec = fake_tfidf.transform([user_review])
-            fake_pred = fake_model.predict(fake_vec)[0]
+            for i, user_review in enumerate(valid_reviews, start=1):
 
-            sent_vec = sent_tfidf.transform([cleaned_rev])
-            sent_pred = sent_model.predict(sent_vec)[0]
+                cleaned_rev = clean_text(user_review)
+
+                fake_vec = fake_tfidf.transform([user_review])
+                fake_pred = fake_model.predict(fake_vec)[0]
+
+                sent_vec = sent_tfidf.transform([cleaned_rev])
+                sent_pred = sent_model.predict(sent_vec)[0]
+
+                results.append({
+                    "Review No.": i,
+                    "Review": user_review,
+                    "Authenticity": str(fake_pred),
+                    "Sentiment": str(sent_pred)
+                })
+
+                st.session_state.history.append({
+                    "Product": product_name,
+                    "Review": user_review,
+                    "Authenticity": str(fake_pred),
+                    "Sentiment": str(sent_pred)
+                })
+
+            st.success(
+                f"Successfully analyzed {len(results)} reviews!"
+            )
 
             st.divider()
+
             st.subheader(f"📦 Product: {product_name}")
-            st.caption(f"Review: {user_review}")
 
-            st.markdown("### 📊 Analysis Results")
+            st.markdown("### 📊 Individual Review Results")
 
-            col1, col2 = st.columns(2)
+            st.dataframe(
+                results,
+                use_container_width=True,
+                hide_index=True
+            )
 
-            with col1:
-                st.markdown("#### Review Authenticity")
+            fake_count = sum(
+                1 for item in results
+                if item["Authenticity"].lower() == "fake"
+            )
 
-                if str(fake_pred).lower() == "fake":
-                    st.error(f"🚨 {fake_pred} Review")
-                else:
-                    st.success(f"✅ {fake_pred} Review")
+            real_count = sum(
+                1 for item in results
+                if item["Authenticity"].lower() == "real"
+            )
 
-            with col2:
-                st.markdown("#### Review Sentiment")
+            positive = sum(
+                1 for item in results
+                if item["Sentiment"] == "Positive"
+            )
 
-                if sent_pred == "Positive":
-                    st.success(f"😊 {sent_pred}")
-                elif sent_pred == "Negative":
-                    st.error(f"😞 {sent_pred}")
-                else:
-                    st.warning(f"😐 {sent_pred}")
+            negative = sum(
+                1 for item in results
+                if item["Sentiment"] == "Negative"
+            )
 
-            st.session_state.history.append({
-                "Product": product_name,
-                "Review": user_review,
-                "Authenticity": str(fake_pred),
-                "Sentiment": str(sent_pred)
-            })
+            neutral = sum(
+                1 for item in results
+                if item["Sentiment"] == "Neutral"
+            )
 
-            if hasattr(sent_model, "predict_proba"):
-                probs = sent_model.predict_proba(sent_vec)[0]
-                scores = {
-                    str(c): round(float(p) * 100, 2)
-                    for c, p in zip(sent_model.classes_, probs)
-                }
-                st.markdown("### Model Confidence")
-                st.json(scores)
+            st.markdown("### 📈 Overall Analysis")
 
-            st.success("Review analysis completed successfully!")
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric("Total Reviews", len(results))
+            c2.metric("Fake Reviews", fake_count)
+            c3.metric("Real Reviews", real_count)
+
+            st.markdown("### 💬 Sentiment Summary")
+
+            st.write(f"😊 Positive Reviews: {positive}")
+            st.write(f"😞 Negative Reviews: {negative}")
+            st.write(f"😐 Neutral Reviews: {neutral}")
 
 # ---------------- ABOUT PAGE ----------------
 elif page == "ℹ️ About":
