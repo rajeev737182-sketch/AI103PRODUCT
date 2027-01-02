@@ -600,19 +600,19 @@ elif page == "🔍 Analyze Review":
 
                 progress.progress(i / len(reviews))
 
-            progress.empty()
+                        progress.empty()
 
             # Save results permanently in Supabase
-saved = save_review_history(results)
+            saved = save_review_history(results)
 
-if saved:
-    st.success(
-        f"Successfully analyzed and saved {len(results)} reviews!"
-    )
-else:
-    st.error(
-        "Analysis completed, but history could not be saved."
-    )
+            if saved:
+                st.success(
+                    f"Successfully analyzed and saved {len(results)} reviews!"
+                )
+            else:
+                st.error(
+                    "Analysis completed, but history could not be saved."
+                )
 
             st.markdown("---")
 
@@ -626,7 +626,6 @@ else:
                 use_container_width=True,
                 hide_index=True
             )
-
             # Count Predictions
             fake_count = sum(
                 1 for item in results
