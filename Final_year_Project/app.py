@@ -91,6 +91,45 @@ if st.session_state.access_token and st.session_state.refresh_token:
         st.session_state.access_token = None
         st.session_state.refresh_token = None
 
+
+# ---------------- SUPABASE HISTORY FUNCTIONS ----------------
+
+def get_current_user_id():
+    try:
+        user_response = supabase.auth.get_user()
+
+        if user_response and user_response.user:
+            return str(user_response.user.id)
+
+        return None
+
+    except Exception as e:
+        st.error(f"User authentication error: {e}")
+        return None
+
+
+def load_review_history():
+    try:
+        user_id = get_current_user_id()
+
+        if not user_id:
+            return []
+
+        response = (
+            supabase.table("review_history")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return response.data or []
+
+    except Exception as e:
+        st.error(f"History loading error: {e}")
+        return []
+
+
 # ---------------- LOGIN / SIGNUP ----------------
 if not st.session_state.access_token:
 
