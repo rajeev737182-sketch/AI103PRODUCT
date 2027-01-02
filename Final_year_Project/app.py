@@ -129,6 +129,37 @@ def load_review_history():
         st.error(f"History loading error: {e}")
         return []
 
+# ---------------- SAVE REVIEW HISTORY ----------------
+
+def save_review_history(results):
+
+    try:
+        user_id = get_current_user_id()
+
+        if not user_id:
+            st.error("User not logged in. Please login again.")
+            return False
+
+        records = []
+
+        for item in results:
+            records.append({
+                "user_id": user_id,
+                "product_name": item["Product"],
+                "review_text": item["Review"],
+                "authenticity": item["Authenticity"],
+                "sentiment": item["Sentiment"],
+                "confidence": item.get("Confidence (%)")
+            })
+
+        supabase.table("review_history").insert(records).execute()
+
+        return True
+
+    except Exception as e:
+        st.error(f"Database Save Error: {e}")
+        return False
+
 
 # ---------------- LOGIN / SIGNUP ----------------
 if not st.session_state.access_token:
@@ -334,41 +365,48 @@ if page == "🏠 Home":
     st.info("Use the sidebar to open Dashboard or Analyze Review.")
 
 # ---------------- DASHBOARD PAGE ----------------
+# ---------------- DASHBOARD PAGE ----------------
 
 elif page == "📊 Dashboard":
 
     st.title("📊 Project Dashboard")
-    st.caption("Overview of reviews analyzed in your current session.")
+    st.caption("Overview of all your saved reviews.")
 
-    history = st.session_state.history
+    # Load permanent history from Supabase
+    db_history = load_review_history()
 
-    total = len(history)
+    # Convert database records into DataFrame
+    history_df = pd.DataFrame(db_history)
 
-    fake_count = sum(
-        1 for item in history
-        if str(item["Authenticity"]).lower() == "fake"
-    )
+    if not history_df.empty:
 
-    real_count = sum(
-        1 for item in history
-        if str(item["Authenticity"]).lower() == "real"
-    )
+        total = len(history_df)
 
-    positive = sum(
-        1 for item in history
-        if item["Sentiment"] == "Positive"
-    )
+        fake_count = (
+            history_df["authenticity"].str.lower() == "fake"
+        ).sum()
 
-    negative = sum(
-        1 for item in history
-        if item["Sentiment"] == "Negative"
-    )
+        real_count = (
+            history_df["authenticity"].str.lower() == "real"
+        ).sum()
 
-    neutral = sum(
-        1 for item in history
-        if item["Sentiment"] == "Neutral"
-    )
+        positive = (
+            history_df["sentiment"] == "Positive"
+        ).sum()
 
+        negative = (
+            history_df["sentiment"] == "Negative"
+        ).sum()
+
+        neutral = (
+            history_df["sentiment"] == "Neutral"
+        ).sum()
+
+    else:
+        total = fake_count = real_count = 0
+        positive = negative = neutral = 0
+
+    # Dashboard Metrics
     c1, c2, c3 = st.columns(3)
 
     with c1:
@@ -397,7 +435,7 @@ elif page == "📊 Dashboard":
 
     chart_data = {
         "Sentiment": ["Positive", "Negative", "Neutral"],
-        "Reviews": [positive, negative, neutral]
+        "Reviews": [int(positive), int(negative), int(neutral)]
     }
 
     st.bar_chart(
@@ -408,62 +446,38 @@ elif page == "📊 Dashboard":
 
     st.markdown("### 🕒 Recent Analysis History")
 
-    if history:
+    if not history_df.empty:
+
+        display_df = history_df[
+            [
+                "product_name",
+                "review_text",
+                "authenticity",
+                "sentiment",
+                "confidence",
+                "created_at"
+            ]
+        ].copy()
+
+        display_df.columns = [
+            "Product",
+            "Review",
+            "Authenticity",
+            "Sentiment",
+            "Confidence (%)",
+            "Date & Time"
+        ]
+
         st.dataframe(
-            history[::-1],
+            display_df,
             use_container_width=True,
             hide_index=True
         )
+
     else:
         st.info(
             "No reviews analyzed yet. Go to Analyze Review to get started."
         )
-
-    with c1:
-        st.markdown(
-            f'<div class="metric-card"><h2>{total}</h2>'
-            '<p>Total Analyzed</p></div>',
-            unsafe_allow_html=True
-        )
-
-    with c2:
-        st.markdown(
-            f'<div class="metric-card"><h2>{fake_count}</h2>'
-            '<p>Fake Reviews</p></div>',
-            unsafe_allow_html=True
-        )
-
-    with c3:
-        st.markdown(
-            f'<div class="metric-card"><h2>{real_count}</h2>'
-            '<p>Real Reviews</p></div>',
-            unsafe_allow_html=True
-        )
-
-    st.write("")
-    st.markdown("### 📈 Sentiment Overview")
-
-    chart_data = {
-        "Sentiment": ["Positive", "Negative", "Neutral"],
-        "Reviews": [positive, negative, neutral]
-    }
-
-    st.bar_chart(
-        chart_data,
-        x="Sentiment",
-        y="Reviews"
-    )
-
-    st.markdown("### 🕒 Recent Analysis History")
-
-    if history:
-        st.dataframe(
-            history[::-1],
-            use_container_width=True,
-            hide_index=True
-        )
-    else:
-        st.info("No reviews analyzed yet. Go to Analyze Review to get started.")
 
 # ---------------- ANALYZE REVIEW PAGE ----------------
 
@@ -588,13 +602,17 @@ elif page == "🔍 Analyze Review":
 
             progress.empty()
 
-            # Save current results in session
-            st.session_state.history.extend(results)
+            # Save results permanently in Supabase
+saved = save_review_history(results)
 
-            # Display Success
-            st.success(
-                f"Successfully analyzed {len(results)} reviews!"
-            )
+if saved:
+    st.success(
+        f"Successfully analyzed and saved {len(results)} reviews!"
+    )
+else:
+    st.error(
+        "Analysis completed, but history could not be saved."
+    )
 
             st.markdown("---")
 
