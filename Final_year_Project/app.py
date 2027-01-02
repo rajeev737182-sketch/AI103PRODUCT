@@ -599,8 +599,7 @@ elif page == "🔍 Analyze Review":
                 })
 
                 progress.progress(i / len(reviews))
-
-                        progress.empty()
+                progress.empty()
 
             # Save results permanently in Supabase
             saved = save_review_history(results)
